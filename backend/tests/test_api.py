@@ -53,6 +53,11 @@ def test_send_own_event(client):
     })
     assert reply.status_code == 201
     assert {r["id"] for r in reply.json()["reasons"]} == {"DEV-03", "FRM-01"}
+    # Numbers too big for the database are refused, not a server error.
+    huge = {"type": "payment", "account_id": "ACC-P0", "payee_account": "X", "amount": 10**30}
+    assert client.post("/api/events", json=huge).status_code == 422
+    for payee in ("", "ACC-P0"):  # no payee, or paying yourself
+        assert client.post("/api/events", json={**huge, "amount": 5, "payee_account": payee}).status_code == 422
 
 
 @pytest.mark.parametrize("body,status", [
@@ -78,6 +83,7 @@ def test_close_case_once_only(client):
     closed = client.post(url, json={"disposition": "FRAUD"}).json()
     assert (closed["case_status"], closed["disposition"]) == ("CLOSED", "FRAUD")
     assert client.post(url, json={"disposition": "GENUINE"}).status_code == 409
+    assert client.post(f"/api/cases/{10**30}/disposition", json={"disposition": "FRAUD"}).status_code == 422
     assert client.post("/api/cases/999/disposition", json={"disposition": "FRAUD"}).status_code == 404
 
 
