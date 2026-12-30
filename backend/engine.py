@@ -90,6 +90,11 @@ def process(db, event):
 def _save_transaction(db, event):
     """Only money that really moved becomes history for the next event."""
     if event["type"] == "payment":
+        # First payment to this payee: remember when, so it is not "new" forever.
+        db.execute(
+            "INSERT OR IGNORE INTO payees VALUES (?, ?, ?)",
+            (event["account_id"], event["payee_account"], event["ts"]),
+        )
         sender, receiver, channel = event["account_id"], event["payee_account"], "UPI"
     elif event["type"] == "deposit":
         sender, receiver, channel = None, event["account_id"], "CASH"

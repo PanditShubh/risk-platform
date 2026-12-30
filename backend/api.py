@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from typing import Literal, Optional
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Path as PathParam, Query
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, model_validator
 
@@ -15,6 +15,8 @@ from engine import CONFIG, process
 from scenarios import SCENARIOS, iso
 from simulator import Simulator
 
+MAX_RUPEES = 1_000_000_000_000  # keeps numbers small enough for the database
+MAX_CASE_ID = 1_000_000_000
 FRONTEND = Path(__file__).parents[1] / "frontend" / "dist"
 
 DECISION_SQL = """
@@ -38,9 +40,9 @@ class Device(BaseModel):
 class EventIn(BaseModel):
     type: Literal["onboarding", "session", "payment", "deposit"]
     account_id: str
-    amount: Optional[int] = Field(default=None, gt=0)
-    payee_account: Optional[str] = None
-    expected_monthly_turnover: Optional[int] = Field(default=None, ge=0)
+    amount: Optional[int] = Field(default=None, gt=0, le=MAX_RUPEES)
+    payee_account: Optional[str] = Field(default=None, min_length=1)
+    expected_monthly_turnover: Optional[int] = Field(default=None, ge=0, le=MAX_RUPEES)
     device: Optional[Device] = None
 
     @model_validator(mode="after")
@@ -54,6 +56,8 @@ class EventIn(BaseModel):
         missing = [name for name in needed if getattr(self, name) is None]
         if missing:
             raise ValueError(f"{self.type} needs: {', '.join(missing)}")
+        if self.payee_account == self.account_id:
+            raise ValueError("An account cannot pay itself")
         return self
 
 
@@ -112,7 +116,7 @@ def create_app(seed=None):
         return read("WHERE ca.id IS NOT NULL ORDER BY ca.status DESC, d.score DESC, d.id DESC")
 
     @app.post("/api/cases/{case_id}/disposition")
-    async def close_case(case_id: int, body: DispositionIn):
+    async def close_case(body: DispositionIn, case_id: int = PathParam(ge=1, le=MAX_CASE_ID)):
         db = app.state.sim.db
         case = db.execute("SELECT status, decision_id FROM cases WHERE id = ?", (case_id,)).fetchone()
         if case is None:
