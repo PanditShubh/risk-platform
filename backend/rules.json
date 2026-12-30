@@ -1,0 +1,153 @@
+{
+  "version": "1.0",
+  "note": "Weights, limits and score bands are project assumptions. The product note does not define them.",
+  "bands": [
+    { "min": 850, "action": "Block + Case" },
+    { "min": 700, "action": "Hold" },
+    { "min": 500, "action": "Step-up" },
+    { "min": 300, "action": "Alert" },
+    { "min": 0, "action": "Allow" }
+  ],
+  "rules": [
+    {
+      "id": "DEV-01",
+      "product": "Device",
+      "weight": 200,
+      "reason": "Remote-access tool is active",
+      "when": [["remote_access", "==", true]]
+    },
+    {
+      "id": "DEV-02",
+      "product": "Device",
+      "weight": 150,
+      "reason": "Screen is shared during a live call",
+      "when": [
+        ["screen_share", "==", true],
+        ["on_call", "==", true]
+      ]
+    },
+    {
+      "id": "DEV-03",
+      "product": "Device",
+      "weight": 180,
+      "reason": "Device is rooted or jailbroken",
+      "when": [["rooted", "==", true]]
+    },
+    {
+      "id": "DEV-04",
+      "product": "Device",
+      "weight": 120,
+      "reason": "Device is not linked to this customer",
+      "when": [["unknown_device", "==", true]]
+    },
+
+    {
+      "id": "FRM-01",
+      "product": "FRM",
+      "weight": 100,
+      "reason": "Payee was added in the last 24 hours",
+      "when": [["new_payee", "==", true]]
+    },
+    {
+      "id": "FRM-02",
+      "product": "FRM",
+      "weight": 150,
+      "reason": "Amount is at least 3x the customer's average",
+      "when": [["amount_vs_average", ">=", 3]]
+    },
+    {
+      "id": "FRM-03",
+      "product": "FRM",
+      "weight": 150,
+      "reason": "5 or more payments in 10 minutes",
+      "when": [["payments_10min", ">=", 5]]
+    },
+    {
+      "id": "FRM-04",
+      "product": "FRM",
+      "weight": 60,
+      "reason": "Payment made between midnight and 5 am",
+      "when": [["night_payment", "==", true]]
+    },
+
+    {
+      "id": "AML-01",
+      "product": "AML",
+      "weight": 320,
+      "reason": "3 or more cash deposits just under Rs 50,000 in 24 hours",
+      "when": [["near_limit_deposits_24h", ">=", 3]]
+    },
+    {
+      "id": "AML-02",
+      "product": "AML",
+      "weight": 200,
+      "reason": "80% or more of recent credits sent out within 60 minutes",
+      "when": [["pass_through_ratio", ">=", 0.8]]
+    },
+    {
+      "id": "AML-03",
+      "product": "AML",
+      "weight": 200,
+      "reason": "Account idle for 180+ days now moves Rs 50,000 or more",
+      "when": [
+        ["days_idle", ">=", 180],
+        ["amount", ">=", 50000]
+      ]
+    },
+    {
+      "id": "AML-04",
+      "product": "AML",
+      "weight": 200,
+      "reason": "Counterparty is on the high-risk list",
+      "when": [["payee_on_watchlist", "==", true]]
+    },
+
+    {
+      "id": "MUL-01",
+      "product": "Mule",
+      "weight": 250,
+      "reason": "Money received from 5 or more senders in 24 hours",
+      "when": [["senders_24h", ">=", 5]]
+    },
+    {
+      "id": "MUL-02",
+      "product": "Mule",
+      "weight": 200,
+      "reason": "Device is shared by 3 or more customers",
+      "when": [["customers_on_device", ">=", 3]]
+    },
+    {
+      "id": "MUL-03",
+      "product": "Mule",
+      "weight": 200,
+      "reason": "Account under 30 days old received over 5x monthly income",
+      "when": [
+        ["account_age_days", "<", 30],
+        ["credits_30d_vs_income", ">", 5]
+      ]
+    },
+    {
+      "id": "MUL-04",
+      "product": "Mule",
+      "weight": 150,
+      "reason": "Expected turnover is over 5x declared income",
+      "when": [["expected_turnover_vs_income", ">", 5]]
+    }
+  ],
+  "correlations": [
+    {
+      "id": "COR-01",
+      "bonus": 250,
+      "reason": "Coerced payment pattern: risky session, new payee and unusual amount together",
+      "any_of": ["DEV-01", "DEV-02"],
+      "all_of": ["FRM-01", "FRM-02"]
+    },
+    {
+      "id": "COR-02",
+      "bonus": 200,
+      "reason": "Mule ring pattern: many senders, shared device and fast pass-through together",
+      "any_of": [],
+      "all_of": ["MUL-01", "MUL-02", "AML-02"]
+    }
+  ]
+}
